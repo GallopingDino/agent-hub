@@ -26,6 +26,8 @@ enum AgentUsageReader {
     private static let unavailableError = "usage unavailable"
     private static let requestTimeoutSeconds: TimeInterval = 5
     private static let codexIdleCheckDelaySeconds: TimeInterval = 1.2
+    private static let fiveHourSeconds: TimeInterval = 5 * 60 * 60
+    private static let antigravityIdleToleranceSeconds: TimeInterval = 15
     // Gemini models share one quota group; Claude and GPT models inside Antigravity have their own.
     private static let antigravityFiveHourBucket = "gemini-5h"
     private static let antigravityWeeklyBucket = "gemini-weekly"
@@ -129,8 +131,11 @@ enum AgentUsageReader {
         }
         let buckets = groups.flatMap { $0["buckets"] as? [[String: Any]] ?? [] }
         let fiveHour = readAntigravityWindow(antigravityFiveHourBucket, in: buckets)
+        // With the weekly limit spent the 5-hour one is disabled, and waking the agent would change nothing.
+        let isDisabled = buckets.contains { $0["bucketId"] as? String == antigravityFiveHourBucket && $0["disabled"] as? Bool == true }
+        let isIdle = isDisabled == false && isAntigravityWindowIdle(fiveHour)
         let weekly = readAntigravityWindow(antigravityWeeklyBucket, in: buckets)
-        return AgentUsage(agent: .antigravity, fiveHour: activeWindow(fiveHour), weekly: weekly, resetCount: nil, error: nil)
+        return AgentUsage(agent: .antigravity, fiveHour: isIdle ? nil : activeWindow(fiveHour), weekly: weekly, resetCount: nil, error: nil)
     }
 
     private static func readAntigravityWindow(_ bucketId: String, in buckets: [[String: Any]]) -> UsageWindow? {
@@ -138,6 +143,12 @@ enum AgentUsageReader {
               let resetsAt = (bucket["resetTime"] as? String).flatMap(parseIsoDate) else { return nil }
         let remaining = (bucket["remainingFraction"] as? NSNumber)?.doubleValue ?? 0
         return UsageWindow(usedPercent: Int(((1 - remaining) * 100).rounded()), resetsAt: resetsAt)
+    }
+
+    // With no window running, Antigravity reports an unused window that resets 5 hours from now.
+    private static func isAntigravityWindowIdle(_ window: UsageWindow?) -> Bool {
+        guard let window, window.usedPercent == 0 else { return false }
+        return window.resetsAt.timeIntervalSinceNow > fiveHourSeconds - antigravityIdleToleranceSeconds
     }
 
     // With no window running, Codex reports an unused window that resets 5 hours from the moment of asking, so its reset time moves.
