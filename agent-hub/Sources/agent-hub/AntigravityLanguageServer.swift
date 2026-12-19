@@ -8,6 +8,9 @@ enum AntigravityLanguageServer {
     private static let startTimeoutSeconds: TimeInterval = 15
     private static let pollIntervalSeconds: TimeInterval = 0.25
     private static let requestTimeoutSeconds: TimeInterval = 10
+    private static let launchdPid: Int32 = 1
+    private static let exitTimeoutSeconds: TimeInterval = 2
+    private static let exitPollIntervalSeconds: TimeInterval = 0.05
 
     struct Connection {
         let port: Int
@@ -26,6 +29,7 @@ enum AntigravityLanguageServer {
     static func withServer<T>(_ work: (Connection) -> T?) -> T? {
         guard let executable = AgentWaker.findExecutable("agy") else { return nil }
         try? FileManager.default.createDirectory(at: helperDirectory, withIntermediateDirectories: true)
+        stopAbandonedHelpers()
 
         let token = UUID().uuidString
         let terminal = Process()
@@ -42,7 +46,7 @@ enum AntigravityLanguageServer {
 
         var agyPid: Int32?
         defer {
-            if let agyPid { kill(agyPid, SIGTERM) }
+            if let helperPid = agyPid ?? findChild(of: terminal.processIdentifier) { stop(helperPid) }
             terminal.terminate()
             try? input.fileHandleForWriting.close()
         }
@@ -56,6 +60,28 @@ enum AntigravityLanguageServer {
             Thread.sleep(forTimeInterval: pollIntervalSeconds)
         }
         return nil
+    }
+
+    // agy sometimes misses the polite request and would then run forever.
+    private static func stop(_ pid: Int32) {
+        kill(pid, SIGTERM)
+        let deadline = Date().addingTimeInterval(exitTimeoutSeconds)
+        while Date() < deadline {
+            if kill(pid, 0) != 0 { return }
+            Thread.sleep(forTimeInterval: exitPollIntervalSeconds)
+        }
+        kill(pid, SIGKILL)
+    }
+
+    // When a hub dies before stopping its helper, launchd adopts script(1), or agy itself if script is gone too.
+    private static func stopAbandonedHelpers() {
+        let processTable = ProcessTable()
+        for pid in processTable.antigravityPids where ProcessTable.readWorkingDirectory(of: pid) == helperDirectory.path {
+            guard let parent = processTable.findParent(of: pid) else { continue }
+            if parent == launchdPid || processTable.findParent(of: parent) == launchdPid {
+                kill(pid, SIGKILL)
+            }
+        }
     }
 
     private static func findChild(of pid: Int32) -> Int32? {

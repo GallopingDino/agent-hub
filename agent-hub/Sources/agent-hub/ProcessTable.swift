@@ -64,6 +64,10 @@ struct ProcessTable {
         antigravityPids = antigravitySessions
     }
 
+    func findParent(of pid: Int32) -> Int32? {
+        parentByPid[pid]
+    }
+
     func isDescendant(_ pid: Int32, of ancestor: Int32) -> Bool {
         var current: Int32? = pid
         var steps = 0
