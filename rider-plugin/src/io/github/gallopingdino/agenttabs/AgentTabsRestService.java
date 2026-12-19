@@ -14,8 +14,11 @@ import org.jetbrains.ide.RestService;
 import org.jetbrains.plugins.terminal.view.TerminalSendTextBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 public final class AgentTabsRestService extends RestService {
     @Override
@@ -50,18 +53,27 @@ public final class AgentTabsRestService extends RestService {
         try {
             return switch (action) {
                 case "list", "agent-tabs" -> TerminalTabsUtils.buildTabsJson();
+                case "projects" -> buildOpenProjectsJson();
                 case "focus" -> focus(urlDecoder);
                 case "open" -> open(urlDecoder);
                 case "open-files" -> openFiles(urlDecoder);
                 case "send-text" -> sendText(urlDecoder);
                 case "close" -> close(urlDecoder);
                 case "close-project" -> closeProject(urlDecoder);
-                default -> error("unknown action '" + action + "', expected list, focus, open, open-files, send-text, close or close-project");
+                default -> error("unknown action '" + action + "', expected list, projects, focus, open, open-files, send-text, close or close-project");
             };
         }
         catch (RuntimeException e) {
             return error(e.toString());
         }
+    }
+
+    private static String buildOpenProjectsJson() {
+        return Arrays.stream(ProjectManager.getInstance().getOpenProjects())
+            .map(Project::getBasePath)
+            .filter(Objects::nonNull)
+            .map(TerminalTabsUtils::quote)
+            .collect(Collectors.joining(",", "[", "]"));
     }
 
     private static String focus(QueryStringDecoder urlDecoder) {

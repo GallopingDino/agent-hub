@@ -11,6 +11,8 @@ struct RiderIntegration: IdeIntegration {
     func readRecentProjects() -> [IdeRecentProject] {
         guard let file = Self.findRecentSolutionsFile(), let document = try? XMLDocument(contentsOf: file) else { return [] }
 
+        // Rider saves the file rarely, so its "opened" marks can be days old; the running Rider knows better.
+        let openDirectories = AgentTabsClient.listOpenProjectDirectories().map { Set($0.map(ProcessTable.normalize)) }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let entries = (try? document.nodes(forXPath: Self.entriesXPath)) ?? []
         return entries.compactMap { node in
@@ -23,7 +25,7 @@ struct RiderIntegration: IdeIntegration {
                 openTarget: openTarget,
                 displayName: info?.attribute(forName: "displayName")?.stringValue ?? (directory as NSString).lastPathComponent,
                 lastActivatedAt: Self.readActivationDate(info),
-                isOpen: info?.attribute(forName: "opened")?.stringValue == "true"
+                isOpen: openDirectories?.contains(directory) ?? (info?.attribute(forName: "opened")?.stringValue == "true")
             )
         }
     }

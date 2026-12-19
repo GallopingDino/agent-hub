@@ -21,6 +21,12 @@ enum AgentTabsClient {
         return try? JSONDecoder().decode([RiderTerminalTab].self, from: data)
     }
 
+    // Nil when Rider is not running or its plugin is too old to tell.
+    static func listOpenProjectDirectories() -> [String]? {
+        guard let data = request("projects", []) else { return nil }
+        return try? JSONDecoder().decode([String].self, from: data)
+    }
+
     static func focusTab(ofProcess pid: Int32) -> AgentTabsReply {
         send("focus", [URLQueryItem(name: "pid", value: String(pid))])
     }
