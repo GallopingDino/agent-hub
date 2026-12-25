@@ -63,6 +63,29 @@ public enum ChildProcess {
         return ChildProcessResult(exitStatus: decodeExitStatus(waitStatus), output: output, errorOutput: errorOutput)
     }
 
+    // Starts a process in a session of its own, so it outlives the terminal of the one that started it.
+    public static func startDetached(_ executable: String, _ arguments: [String]) -> Bool {
+        var fileActions: posix_spawn_file_actions_t?
+        posix_spawn_file_actions_init(&fileActions)
+        defer { posix_spawn_file_actions_destroy(&fileActions) }
+        for descriptor: Int32 in 0...2 {
+            posix_spawn_file_actions_addopen(&fileActions, descriptor, "/dev/null", descriptor == 0 ? O_RDONLY : O_WRONLY, 0)
+        }
+
+        var attributes: posix_spawnattr_t?
+        posix_spawnattr_init(&attributes)
+        defer { posix_spawnattr_destroy(&attributes) }
+        var emptySignals = sigset_t()
+        sigemptyset(&emptySignals)
+        posix_spawnattr_setsigmask(&attributes, &emptySignals)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSID))
+
+        let argv: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) } + [nil]
+        defer { argv.forEach { free($0) } }
+        var pid: pid_t = 0
+        return posix_spawn(&pid, executable, &fileActions, &attributes, argv, environ) == 0
+    }
+
     private static func decodeExitStatus(_ waitStatus: Int32) -> Int32 {
         let signal = waitStatus & 0x7f
         return signal == 0 ? (waitStatus >> 8) & 0xff : 128 + signal

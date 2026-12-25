@@ -18,6 +18,7 @@ Nothing in it is tied to Rider. The panel talks to a small CLI, and the CLI talk
 - Reopening a project in Rider resumes the agent sessions it had in its terminal tabs.
 - Reopens a closed project from the IDE's recent list; hold Option to open its Unity Editor too.
 - Closes the Rider windows and Unity Editors of projects that no agent works in any more.
+- The `close-done` skill lets an agent close its own terminal tab when it finishes, or the whole Rider window if it was the last agent there.
 - Shows how much of the 5-hour and weekly limits Claude Code, Codex and Antigravity have left, flags a limit past 80%, spends a Codex usage reset, and wakes sleeping agents with one short request outside any project.
 - Opens the tracker task an agent works on. Agents report their task codes and links through the `agent-hub-report-task` skill; the link pattern for a bare code is set in the settings menu.
 - Renames sessions, groups them by task or project, opens the last artifact an agent published. In task mode, drop one task on another to merge them; Split in the task's context menu undoes it.

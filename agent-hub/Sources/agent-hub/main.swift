@@ -1,3 +1,4 @@
+import ChildProcess
 import Foundation
 
 let usage = """
@@ -16,7 +17,8 @@ usage:
   agent-hub open-artifact <session>  open the last artifact the agent published
   agent-hub focus-unity <session|clone>  bring the clone's Unity editor to the front
   agent-hub rename <session> <new name>  rename a session (Claude Code: types /rename into its tab)
-  agent-hub close <session> [--with-project]  close the agent's terminal tab; with --with-project also its IDE window and Unity editor
+  agent-hub close <session> [--with-project | --with-ide-window]  close the agent's terminal tab; with --with-project also its IDE window and Unity editor
+  agent-hub close-done            close the terminal tab of the agent this runs in, or its IDE window when no other agent tab is open there
   agent-hub close-clone <clone>...  close the IDE window and Unity editor of clones with no agent and no local changes
   agent-hub projects [--json]     projects the IDEs remember that are closed now, most recent first
   agent-hub open-project <directory> [--with-unity]  open a remembered project in its IDE, and its Unity editor
@@ -132,11 +134,22 @@ case "rename":
 
 case "close":
     guard arguments.count >= 2 else { exitWithError(usage) }
-    let query = arguments.dropFirst().filter { $0 != "--with-project" }.joined(separator: " ")
+    let query = arguments.dropFirst().filter { $0.hasPrefix("--with-") == false }.joined(separator: " ")
     guard let session = findSession(query, in: StatusBuilder.buildSessions(config: config)) else { exitWithError("no single session matches '\(query)'") }
-    if let failure = SessionCloser.close(session, isClosingProject: arguments.contains("--with-project")) {
+    let scope: ClosingScope = arguments.contains("--with-project") ? .tabAndEditors : arguments.contains("--with-ide-window") ? .tabAndIdeWindow : .tab
+    if let failure = SessionCloser.close(session, scope: scope) {
         exitWithError(failure)
     }
+
+case "close-done":
+    guard let sessionId = TaskStore.findCallingSessionId() else { exitWithError("run this from inside a Claude Code, Codex or Antigravity session") }
+    let sessions = StatusBuilder.buildSessions(config: config)
+    guard let session = sessions.first(where: { $0.sessionId == sessionId }), session.hasTerminalTab else { exitWithError("this session has no Rider terminal tab") }
+    let isLastAgentTab = sessions.contains { $0.sessionId != sessionId && $0.hasTerminalTab && $0.riderProject == session.riderProject } == false
+    // Closing the tab ends this process too, so a detached copy of the hub does the closing.
+    let closeArguments = ["close", String(session.pid)] + (isLastAgentTab ? ["--with-ide-window"] : [])
+    guard ChildProcess.startDetached(Bundle.main.executablePath ?? CommandLine.arguments[0], closeArguments) else { exitWithError("could not start the closing") }
+    print(isLastAgentTab ? "closing the IDE window of \(session.riderProject ?? "the project")" : "closing this terminal tab; other agent tabs stay open")
 
 case "close-clone":
     guard arguments.count >= 2 else { exitWithError(usage) }
