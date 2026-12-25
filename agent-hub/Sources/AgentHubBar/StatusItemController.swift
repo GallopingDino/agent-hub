@@ -260,7 +260,7 @@ final class StatusItemController: NSObject {
         withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { model.selectAdjacentSession(by: offset) }
     }
 
-    // For the selected agent: Control-X closes its tab, Command-Down shows it, Option-Tab renames it, Left and Right move between its buttons or answers, Return or Space activates.
+    // For the selected agent: Control-X closes its tab, Command-Down shows it, Control-R renames it, Left and Right move between its buttons or answers, Return or Space activates.
     private func updateClosingHotKeys() {
         let isActive = panel.isVisible && model.isEditingName == false && model.isSettingsMenuOpen == false && model.selectedSessionId != nil
         guard isActive else {
@@ -287,7 +287,7 @@ final class StatusItemController: NSObject {
         showTerminalHotKey = GlobalHotKey(keyCode: kVK_DownArrow, modifiers: cmdKey) {
             DispatchQueue.main.async { [weak self] in self?.model.showSelectedSessionTerminal() }
         }
-        renameHotKey = GlobalHotKey(keyCode: kVK_Tab, modifiers: optionKey) {
+        renameHotKey = GlobalHotKey(keyCode: kVK_ANSI_R, modifiers: controlKey) {
             DispatchQueue.main.async { [weak self] in self?.model.startRenamingSelection() }
         }
         previousChoiceHotKey = GlobalHotKey(keyCode: kVK_LeftArrow, modifiers: 0) {

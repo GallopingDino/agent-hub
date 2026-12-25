@@ -733,7 +733,7 @@ private struct SessionRow: View {
 
 // MARK: - Selection footer
 
-// Says what Control-X and Option-Tab will do, and asks before the last agent of a project takes its editors with it.
+// Says what Control-X and Control-R will do, and asks before the last agent of a project takes its editors with it.
 private struct SessionSelectionFooter: View {
     let session: PanelSession
     @ObservedObject var model: PanelModel
@@ -754,7 +754,7 @@ private struct SessionSelectionFooter: View {
                     Text("Close terminal tab")
                         .padding(.trailing, 6)
                 }
-                KeyCap(text: "⌥⇥")
+                KeyCap(text: "⌃R")
                 Text("Rename")
             }
             .font(.system(size: 10.5))
