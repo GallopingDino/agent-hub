@@ -68,6 +68,7 @@ final class StatusItemController: NSObject {
         model.$isEditingName
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isEditing in
+                self?.updateEscapeHotKey()
                 self?.updateLetterHotKeys(isEditingName: isEditing)
                 self?.updateClosingHotKeys()
             }
@@ -195,9 +196,9 @@ final class StatusItemController: NSObject {
     }
 
     // The panel cannot take keyboard focus from the active app, so its keys are grabbed only while it is shown.
-    // An open settings menu gets Escape itself and closes on it.
+    // An open settings menu gets Escape itself and closes on it; a name field gets it to cancel the edit.
     private func updateEscapeHotKey() {
-        guard panel.isVisible, model.isSettingsMenuOpen == false else {
+        guard panel.isVisible, model.isSettingsMenuOpen == false, model.isEditingName == false else {
             escapeHotKey = nil
             return
         }
