@@ -24,8 +24,7 @@ enum IdeIntegrations {
     // Returns false when no IDE has the project open or the IDE refused.
     static func closeProject(directory: String) -> Bool {
         let normalized = ProcessTable.normalize(directory)
-        let owner = all.first { ide in ide.readRecentProjects().contains { $0.isOpen && $0.directory == normalized } }
-        return owner?.closeProject(directory: normalized) ?? false
+        return all.contains { $0.closeProject(directory: normalized) }
     }
 
     static func readOpenProjectDirectories() -> Set<String> {
